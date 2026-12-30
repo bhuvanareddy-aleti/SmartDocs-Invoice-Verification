@@ -1,0 +1,863 @@
+
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>SmartDocs | Invoice Verification</title>
+
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: Arial, sans-serif;
+        }
+
+        body {
+            background: #f3f6fb;
+            color: #1e293b;
+        }
+
+        .container {
+            width: 92%;
+            max-width: 1200px;
+            margin: 30px auto;
+        }
+
+        header {
+            background: #102a43;
+            color: white;
+            padding: 25px 30px;
+            border-radius: 12px;
+            margin-bottom: 25px;
+        }
+
+        header h1 {
+            font-size: 27px;
+            margin-bottom: 8px;
+        }
+
+        header p {
+            color: #dbeafe;
+            font-size: 14px;
+        }
+
+        .summary-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 18px;
+            margin-bottom: 25px;
+        }
+
+        .summary-card {
+            background: white;
+            padding: 22px;
+            border-radius: 10px;
+            box-shadow: 0 4px 18px rgba(0,0,0,0.06);
+            border: 1px solid #e2e8f0;
+        }
+
+        .summary-card h3 {
+            font-size: 28px;
+            color: #1765c0;
+            margin-bottom: 8px;
+        }
+
+        .summary-card p {
+            color: #64748b;
+            font-size: 13px;
+        }
+
+        .card {
+            background: white;
+            padding: 25px;
+            border-radius: 12px;
+            margin-bottom: 25px;
+            box-shadow: 0 4px 18px rgba(0,0,0,0.05);
+            border: 1px solid #e2e8f0;
+        }
+
+        .card h2 {
+            font-size: 20px;
+            margin-bottom: 12px;
+            color: #102a43;
+        }
+
+        .description {
+            color: #64748b;
+            font-size: 14px;
+            margin-bottom: 20px;
+            line-height: 1.6;
+        }
+
+        .upload-box {
+            border: 2px dashed #94a3b8;
+            border-radius: 10px;
+            padding: 30px;
+            text-align: center;
+            background: #f8fafc;
+            margin-bottom: 18px;
+        }
+
+        .upload-icon {
+            font-size: 35px;
+            margin-bottom: 12px;
+        }
+
+        .upload-box label {
+            display: block;
+            font-weight: bold;
+            margin-bottom: 10px;
+            color: #102a43;
+        }
+
+        input[type="file"] {
+            margin-top: 12px;
+            max-width: 100%;
+        }
+
+        .file-info {
+            font-size: 13px;
+            color: #64748b;
+            margin-top: 12px;
+            line-height: 1.6;
+        }
+
+        button {
+            background: #1765c0;
+            color: white;
+            border: none;
+            padding: 13px 25px;
+            border-radius: 7px;
+            font-size: 15px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+
+        button:hover {
+            background: #124f99;
+        }
+
+        button:disabled {
+            background: #94a3b8;
+            cursor: not-allowed;
+        }
+
+        .error-message {
+            color: #dc2626;
+            font-size: 13px;
+            margin-top: 12px;
+            font-weight: bold;
+        }
+
+        .server-error {
+            background: #fee2e2;
+            border: 1px solid #fecaca;
+            color: #b91c1c;
+            padding: 18px;
+            border-radius: 10px;
+            margin-bottom: 25px;
+            line-height: 1.6;
+            overflow-wrap: anywhere;
+        }
+
+        .result-card {
+            border-left: 5px solid #1765c0;
+        }
+
+        .status-safe {
+            color: #15803d;
+            background: #dcfce7;
+            padding: 10px 14px;
+            border-radius: 6px;
+            display: inline-block;
+            font-weight: bold;
+            margin: 10px 0 18px;
+        }
+
+        .status-review {
+            color: #b45309;
+            background: #fef3c7;
+            padding: 10px 14px;
+            border-radius: 6px;
+            display: inline-block;
+            font-weight: bold;
+            margin: 10px 0 18px;
+        }
+
+        .details-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 15px;
+            margin: 18px 0;
+        }
+
+        .detail-item {
+            background: #f8fafc;
+            padding: 13px;
+            border-radius: 7px;
+            border: 1px solid #e2e8f0;
+        }
+
+        .detail-item span {
+            display: block;
+            color: #64748b;
+            font-size: 12px;
+            margin-bottom: 6px;
+        }
+
+        .detail-item strong {
+            color: #102a43;
+            font-size: 14px;
+            overflow-wrap: anywhere;
+        }
+
+        .section-heading {
+            margin-top: 22px;
+            margin-bottom: 12px;
+            color: #102a43;
+            font-size: 16px;
+        }
+
+        .reason-list {
+            padding-left: 22px;
+            color: #b45309;
+            line-height: 1.8;
+            font-size: 14px;
+        }
+
+        .success-message {
+            color: #15803d;
+            font-size: 14px;
+            margin-top: 12px;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 15px;
+            font-size: 13px;
+        }
+
+        th, td {
+            padding: 13px 12px;
+            text-align: left;
+            border-bottom: 1px solid #e2e8f0;
+        }
+
+        th {
+            background: #f1f5f9;
+            color: #334155;
+            font-weight: bold;
+        }
+
+        td {
+            color: #475569;
+        }
+
+        .table-wrapper {
+            width: 100%;
+            overflow-x: auto;
+        }
+
+        .duplicate-warning {
+            background: #fff7ed;
+            border: 1px solid #fed7aa;
+            color: #c2410c;
+            padding: 14px;
+            border-radius: 7px;
+            margin: 12px 0;
+            font-size: 14px;
+        }
+
+        details {
+            margin-top: 18px;
+            background: #f8fafc;
+            padding: 14px;
+            border-radius: 7px;
+            border: 1px solid #e2e8f0;
+        }
+
+        summary {
+            cursor: pointer;
+            font-weight: bold;
+            color: #1765c0;
+        }
+
+        pre {
+            white-space: pre-wrap;
+            overflow-wrap: anywhere;
+            margin-top: 12px;
+            font-size: 12px;
+            color: #475569;
+            line-height: 1.6;
+        }
+
+        .info-card {
+            background: #eff6ff;
+            border: 1px solid #bfdbfe;
+        }
+
+        .info-card p {
+            color: #475569;
+            font-size: 14px;
+            line-height: 1.7;
+            margin-bottom: 10px;
+        }
+
+        footer {
+            text-align: center;
+            color: #94a3b8;
+            font-size: 12px;
+            padding: 20px 0;
+        }
+
+        @media (max-width: 700px) {
+            .summary-grid {
+                grid-template-columns: repeat(2, 1fr);
+            }
+
+            .details-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .container {
+                width: 95%;
+                margin: 15px auto;
+            }
+
+            .card {
+                padding: 18px;
+            }
+
+            header {
+                padding: 20px;
+            }
+
+            header h1 {
+                font-size: 22px;
+            }
+        }
+
+        @media (max-width: 400px) {
+            .summary-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+<div class="container">
+
+    <!-- HEADER -->
+
+    <header>
+        <h1>SmartDocs | Invoice Verification</h1>
+        <p>AI-powered invoice extraction, validation and duplicate detection</p>
+    </header>
+
+
+    <!-- DASHBOARD SUMMARY -->
+
+    <div class="summary-grid">
+
+        <div class="summary-card">
+            <h3>{{ summary.total }}</h3>
+            <p>Total Invoices</p>
+        </div>
+
+        <div class="summary-card">
+            <h3>{{ summary.safe }}</h3>
+            <p>Safe to approve</p>
+        </div>
+
+        <div class="summary-card">
+            <h3>{{ summary.review }}</h3>
+            <p>Needs human review</p>
+        </div>
+
+        <div class="summary-card">
+            <h3>{{ summary.duplicates }}</h3>
+            <p>Duplicate Invoices</p>
+        </div>
+
+    </div>
+
+
+    <!-- SERVER ERROR MESSAGE -->
+
+    {% if error %}
+
+    <div class="server-error">
+        <strong>Invoice Processing Error:</strong>
+        <p>{{ error }}</p>
+    </div>
+
+    {% endif %}
+
+
+    <!-- UPLOAD SECTION -->
+
+    <div class="card">
+
+        <h2>Upload Invoice</h2>
+
+        <p class="description">
+            Select a supplier invoice in PDF or image format for verification.
+        </p>
+
+        <form action="/verify" method="POST"
+              enctype="multipart/form-data"
+              id="uploadForm">
+
+            <div class="upload-box">
+
+                <div class="upload-icon">📄</div>
+
+                <label for="invoiceFile">
+                    Select your invoice file
+                </label>
+
+                <input
+                    type="file"
+                    name="invoice"
+                    id="invoiceFile"
+                    accept=".pdf,.png,.jpg,.jpeg"
+                    required
+                >
+
+                <p class="file-info">
+                    Supported formats: PDF, PNG, JPG and JPEG<br>
+                    Maximum file size: 10 MB
+                </p>
+
+                <p id="fileError" class="error-message"></p>
+
+            </div>
+
+            <button type="submit" id="verifyButton">
+                Verify Invoice
+            </button>
+
+        </form>
+
+    </div>
+
+
+    <!-- VERIFICATION RESULT -->
+
+    {% if result %}
+
+    <div class="card result-card">
+
+        <h2>Invoice Verification Result</h2>
+
+        <p class="description">
+            Verification completed for:
+            <strong>{{ result.filename }}</strong>
+        </p>
+
+
+        {% if result.status == "Safe to approve" %}
+
+            <div class="status-safe">
+                ✓ Safe to approve
+            </div>
+
+        {% else %}
+
+            <div class="status-review">
+                ⚠ Needs human review
+            </div>
+
+        {% endif %}
+
+
+        <!-- DUPLICATE WARNING -->
+
+        {% if result.duplicate %}
+
+        <div class="duplicate-warning">
+
+            <strong>Duplicate Invoice Detected!</strong>
+
+            <p>
+                This invoice appears to have already been uploaded.
+                Please verify the existing invoice before proceeding.
+            </p>
+
+            {% if result.duplicate_id %}
+                <p>Existing invoice record ID: {{ result.duplicate_id }}</p>
+            {% endif %}
+
+        </div>
+
+        {% endif %}
+
+
+        <!-- EXTRACTED DETAILS -->
+
+        <h3 class="section-heading">Extracted Invoice Details</h3>
+
+        <div class="details-grid">
+
+            <div class="detail-item">
+                <span>Vendor Name</span>
+                <strong>{{ result.details.vendor or "Not found" }}</strong>
+            </div>
+
+            <div class="detail-item">
+                <span>Invoice Number</span>
+                <strong>{{ result.details.invoice_number or "Not found" }}</strong>
+            </div>
+
+            <div class="detail-item">
+                <span>Invoice Date</span>
+                <strong>{{ result.details.invoice_date or "Not found" }}</strong>
+            </div>
+
+            <div class="detail-item">
+                <span>Due Date</span>
+                <strong>{{ result.details.due_date or "Not found" }}</strong>
+            </div>
+
+            <div class="detail-item">
+                <span>Subtotal</span>
+                <strong>
+                    ₹{{ "%.2f"|format(result.details.subtotal or 0) }}
+                </strong>
+            </div>
+
+            <div class="detail-item">
+                <span>CGST</span>
+                <strong>
+                    ₹{{ "%.2f"|format(result.details.cgst or 0) }}
+                </strong>
+            </div>
+
+            <div class="detail-item">
+                <span>SGST</span>
+                <strong>
+                    ₹{{ "%.2f"|format(result.details.sgst or 0) }}
+                </strong>
+            </div>
+
+            <div class="detail-item">
+                <span>IGST</span>
+                <strong>
+                    ₹{{ "%.2f"|format(result.details.igst or 0) }}
+                </strong>
+            </div>
+
+            <div class="detail-item">
+                <span>Total Tax</span>
+                <strong>
+                    ₹{{ "%.2f"|format(result.details.tax or 0) }}
+                </strong>
+            </div>
+
+            <div class="detail-item">
+                <span>Invoice Total</span>
+                <strong>
+                    ₹{{ "%.2f"|format(result.details.total or 0) }}
+                </strong>
+            </div>
+
+        </div>
+
+
+        <!-- VALIDATION RESULTS -->
+
+        <h3 class="section-heading">Validation Results</h3>
+
+        {% if result.reasons %}
+
+            <ul class="reason-list">
+
+                {% for reason in result.reasons %}
+                    <li>{{ reason }}</li>
+                {% endfor %}
+
+            </ul>
+
+        {% else %}
+
+            <p class="success-message">
+                ✓ No validation issues found.
+            </p>
+
+        {% endif %}
+
+
+        <!-- LINE ITEMS -->
+
+        <h3 class="section-heading">Invoice Line Items</h3>
+
+        {% if result.details["items"] %}
+
+        <div class="table-wrapper">
+
+            <table>
+
+                <thead>
+                    <tr>
+                        <th>Description</th>
+                        <th>Quantity</th>
+                        <th>Unit Price</th>
+                        <th>Amount</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+
+                    {% for item in result.details["items"] %}
+
+                    <tr>
+                        <td>{{ item.description }}</td>
+                        <td>{{ item.quantity }}</td>
+
+                        <td>
+                            ₹{{ "%.2f"|format(item.unit_price or 0) }}
+                        </td>
+
+                        <td>
+                            ₹{{ "%.2f"|format(item.amount or 0) }}
+                        </td>
+                    </tr>
+
+                    {% endfor %}
+
+                </tbody>
+
+            </table>
+
+        </div>
+
+        {% else %}
+
+            <p class="description">
+                No line items could be extracted from this invoice.
+            </p>
+
+        {% endif %}
+
+
+        <!-- OCR TEXT -->
+
+        <details>
+
+            <summary>View Extracted OCR Text</summary>
+
+            <pre>{{ result.extracted_text or "No OCR text available." }}</pre>
+
+        </details>
+
+    </div>
+
+    {% endif %}
+
+
+    <!-- INVOICE HISTORY -->
+
+    <div class="card">
+
+        <h2>Recent Invoice History</h2>
+
+        <p class="description">
+            View previously processed invoices and their verification status.
+        </p>
+
+        {% if history %}
+
+        <div class="table-wrapper">
+
+            <table>
+
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Filename</th>
+                        <th>Vendor</th>
+                        <th>Invoice Number</th>
+                        <th>Total</th>
+                        <th>Status</th>
+                        <th>Created At</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+
+                    {% for invoice in history %}
+
+                    <tr>
+
+                        <td>{{ invoice.id }}</td>
+
+                        <td>
+                            {{ invoice.filename or "Unknown file" }}
+                        </td>
+
+                        <td>
+                            {{ invoice.vendor or "Not found" }}
+                        </td>
+
+                        <td>
+                            {{ invoice.invoice_number or "Not found" }}
+                        </td>
+
+                        <td>
+                            ₹{{ "%.2f"|format(invoice.total or 0) }}
+                        </td>
+
+                        <td>
+                            {{ invoice.status or "Not available" }}
+                        </td>
+
+                        <td>
+                            {{ invoice.created_at or "Not available" }}
+                        </td>
+
+                    </tr>
+
+                    {% endfor %}
+
+                </tbody>
+
+            </table>
+
+        </div>
+
+        {% else %}
+
+            <p class="description">
+                No invoice records available yet.
+            </p>
+
+        {% endif %}
+
+    </div>
+
+
+    <!-- INFORMATION SECTION -->
+
+    <div class="card info-card">
+
+        <h2>About Invoice Verification</h2>
+
+        <p>
+            SmartDocs helps verify supplier invoices by extracting invoice
+            information using OCR technology, checking invoice calculations,
+            validating important fields and identifying duplicate invoices.
+        </p>
+
+        <p>
+            Invoices with missing information, calculation mismatches or
+            duplicate records are flagged for human review.
+        </p>
+
+    </div>
+
+
+    <!-- FOOTER -->
+
+    <footer>
+        SmartDocs Invoice Verification Dashboard
+    </footer>
+
+</div>
+
+
+<!-- FILE VALIDATION JAVASCRIPT -->
+
+<script>
+
+    const invoiceFile = document.getElementById("invoiceFile");
+    const fileError = document.getElementById("fileError");
+    const uploadForm = document.getElementById("uploadForm");
+    const verifyButton = document.getElementById("verifyButton");
+
+    const maxSize = 10 * 1024 * 1024;
+
+    // FILE VALIDATION
+
+    invoiceFile.addEventListener("change", function () {
+
+        fileError.textContent = "";
+
+        const file = this.files[0];
+
+        if (!file) {
+            return;
+        }
+
+        const allowedExtensions = ["pdf", "png", "jpg", "jpeg"];
+
+        const extension = file.name.split(".").pop().toLowerCase();
+
+        if (!allowedExtensions.includes(extension)) {
+
+            fileError.textContent =
+                "Invalid file format. Please select PDF, PNG, JPG or JPEG.";
+
+            this.value = "";
+            return;
+        }
+
+        if (file.size > maxSize) {
+
+            fileError.textContent =
+                "File size exceeds 10 MB. Please select a smaller file.";
+
+            this.value = "";
+            return;
+        }
+
+    });
+
+
+    // FORM SUBMISSION
+
+    uploadForm.addEventListener("submit", function (event) {
+
+        fileError.textContent = "";
+
+        const file = invoiceFile.files[0];
+
+        if (!file) {
+
+            event.preventDefault();
+
+            fileError.textContent =
+                "Please select an invoice file before verification.";
+
+            return;
+        }
+
+        const allowedExtensions = ["pdf", "png", "jpg", "jpeg"];
+
+        const extension = file.name.split(".").pop().toLowerCase();
+
+        if (!allowedExtensions.includes(extension) || file.size > maxSize) {
+
+            event.preventDefault();
+
+            fileError.textContent =
+                "Please select a valid PDF or image file under 10 MB.";
+
+            return;
+        }
+
+        verifyButton.disabled = true;
+        verifyButton.textContent = "Verifying...";
+
+    });
+
+</script>
+
+</body>
+</html>

@@ -1,0 +1,390 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Invoice Verification Result | SmartDocs</title>
+
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: Arial, sans-serif;
+        }
+
+        body {
+            background: #f3f6fb;
+            color: #263449;
+        }
+
+        header {
+            background: #17365d;
+            color: white;
+            padding: 22px 8%;
+        }
+
+        header h1 {
+            font-size: 26px;
+            margin-bottom: 5px;
+        }
+
+        header p {
+            color: #d5e2f2;
+            font-size: 14px;
+        }
+
+        .container {
+            max-width: 1050px;
+            margin: 35px auto;
+            padding: 0 20px;
+        }
+
+        .heading {
+            margin-bottom: 22px;
+        }
+
+        .heading h2 {
+            margin-bottom: 8px;
+            color: #17365d;
+        }
+
+        .heading p {
+            color: #64748b;
+            font-size: 14px;
+        }
+
+        .card {
+            background: white;
+            padding: 25px;
+            margin-bottom: 22px;
+            border-radius: 10px;
+            box-shadow: 0 3px 14px rgba(0,0,0,0.05);
+        }
+
+        .status {
+            border-left: 5px solid #d97706;
+            background: #fffbeb;
+        }
+
+        .status.success {
+            border-left-color: #16834b;
+            background: #f0fdf4;
+        }
+
+        .status.warning {
+            border-left-color: #d97706;
+            background: #fffbeb;
+        }
+
+        .status.failed {
+            border-left-color: #dc2626;
+            background: #fef2f2;
+        }
+
+        .status h3 {
+            margin-bottom: 10px;
+        }
+
+        .status p {
+            line-height: 1.6;
+            color: #64748b;
+        }
+
+        .status.success h3 {
+            color: #16834b;
+        }
+
+        .status.warning h3 {
+            color: #b45309;
+        }
+
+        .status.failed h3 {
+            color: #dc2626;
+        }
+
+        .issues {
+            margin-top: 15px;
+            padding-left: 22px;
+            line-height: 1.9;
+            color: #a34a16;
+        }
+
+        h3 {
+            margin-bottom: 18px;
+            color: #17365d;
+        }
+
+        .table-wrap {
+            overflow-x: auto;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            min-width: 500px;
+        }
+
+        th, td {
+            border-bottom: 1px solid #e5eaf1;
+            padding: 13px;
+            text-align: left;
+            font-size: 14px;
+        }
+
+        th {
+            background: #edf3fa;
+            color: #17365d;
+        }
+
+        tr:hover td {
+            background: #f8fafc;
+        }
+
+        pre {
+            background: #f7f9fc;
+            padding: 18px;
+            border-radius: 7px;
+            white-space: pre-wrap;
+            overflow-wrap: anywhere;
+            font-size: 13px;
+            line-height: 1.6;
+            color: #475569;
+        }
+
+        .button {
+            display: inline-block;
+            background: #1765c0;
+            color: white;
+            text-decoration: none;
+            padding: 13px 22px;
+            border-radius: 7px;
+            margin-bottom: 25px;
+            transition: 0.2s;
+        }
+
+        .button:hover {
+            background: #104e98;
+        }
+
+        .note {
+            background: #edf3fa;
+            padding: 15px;
+            border-radius: 7px;
+            color: #475569;
+            font-size: 13px;
+            line-height: 1.6;
+            margin-top: 15px;
+        }
+
+        details summary {
+            cursor: pointer;
+            color: #1765c0;
+            font-weight: bold;
+            margin-bottom: 15px;
+        }
+
+        footer {
+            text-align: center;
+            color: #8491a3;
+            padding: 25px;
+            font-size: 13px;
+        }
+
+        @media(max-width: 600px) {
+            header {
+                padding: 20px;
+            }
+
+            .card {
+                padding: 18px;
+            }
+
+            .container {
+                margin-top: 22px;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+<header>
+    <h1>SmartDocs</h1>
+    <p>Invoice Verification System</p>
+</header>
+
+<div class="container">
+
+    <div class="heading">
+        <h2>Invoice Verification Result</h2>
+        <p>
+            Review the extracted invoice information
+            and verification checks.
+        </p>
+    </div>
+
+    <!-- Verification Status -->
+
+    <div class="card status
+        {% if status == 'Verified' %}success
+        {% elif status == 'Failed' %}failed
+        {% else %}warning{% endif %}">
+
+        <h3>{{ status }}</h3>
+
+        {% if status == "Verified" %}
+
+            <p>
+                All automatic verification checks passed.
+                The invoice is ready for human approval.
+            </p>
+
+        {% elif status == "Failed" %}
+
+            <p>
+                One or more verification checks failed.
+                Please review the invoice information.
+            </p>
+
+        {% else %}
+
+            <p>
+                The following issues need attention:
+            </p>
+
+        {% endif %}
+
+        {% if issues %}
+
+            <ul class="issues">
+
+                {% for issue in issues %}
+                    <li>{{ issue }}</li>
+                {% endfor %}
+
+            </ul>
+
+        {% endif %}
+
+        <div class="note">
+            <strong>Note:</strong>
+            This system performs automated invoice checks.
+            Final approval should be done by a human reviewer.
+        </div>
+
+    </div>
+
+
+    <!-- Extracted Invoice Details -->
+
+    <div class="card">
+
+        <h3>Extracted Invoice Details</h3>
+
+        <div class="table-wrap">
+
+            <table>
+
+                <tr>
+                    <th>Field</th>
+                    <th>Extracted Value</th>
+                </tr>
+
+                {% for field, value in data.items() %}
+
+                    {% if field != "Line Items" %}
+
+                        <tr>
+                            <td>{{ field }}</td>
+                            <td>{{ value }}</td>
+                        </tr>
+
+                    {% endif %}
+
+                {% endfor %}
+
+            </table>
+
+        </div>
+
+    </div>
+
+
+    <!-- Invoice Line Items -->
+
+    <div class="card">
+
+        <h3>Invoice Line Items</h3>
+
+        {% if data["Line Items"] %}
+
+            <div class="table-wrap">
+
+                <table>
+
+                    <tr>
+                        <th>Description</th>
+                        <th>Quantity</th>
+                        <th>Unit Price</th>
+                        <th>Amount</th>
+                    </tr>
+
+                    {% for item in data["Line Items"] %}
+
+                        <tr>
+                            <td>{{ item["Description"] }}</td>
+                            <td>{{ item["Quantity"] }}</td>
+                            <td>{{ item["Unit Price"] }}</td>
+                            <td>{{ item["Amount"] }}</td>
+                        </tr>
+
+                    {% endfor %}
+
+                </table>
+
+            </div>
+
+        {% else %}
+
+            <p>No readable line items found.</p>
+
+        {% endif %}
+
+    </div>
+
+
+    <!-- Original OCR Text -->
+
+    <div class="card">
+
+        <h3>Original Invoice Text</h3>
+
+        <details>
+
+            <summary>View extracted OCR text</summary>
+
+            <pre>{{ original_text }}</pre>
+
+        </details>
+
+    </div>
+
+
+    <!-- Upload Another Invoice -->
+
+    <a href="/" class="button">
+        Upload Another Invoice
+    </a>
+
+</div>
+
+<footer>
+    SmartDocs Invoice Verification System
+    | Human approval required
+</footer>
+
+</body>
+</html>

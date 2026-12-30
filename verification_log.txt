@@ -1,0 +1,48 @@
+# SmartDocs – Invoice Verification Log
+
+## Test 5 – Scanned Invoice
+
+**File:** invoice_5_scanned.pdf
+
+**Expected Details:**
+- Vendor: Metro Stationery & Office Mart
+- Invoice Number: MSM/26-27/0005
+- Subtotal: ₹5,000
+- CGST: ₹450
+- SGST: ₹450
+- Invoice Total: ₹5,900
+- Line Items: 3
+
+**Actual Result:**
+- Vendor and invoice number detected correctly.
+- Invoice date and due date detected correctly.
+- Subtotal incorrectly extracted as ₹35,000.
+- CGST and SGST extracted as ₹0.
+- Invoice total extracted as ₹5,900.
+- Line items not detected.
+
+**Status:** Needs human review
+
+**Issue:** OCR could not correctly recognize the scanned table layout and financial values.
+
+**Conclusion:** The system flagged the invoice for human review due to the calculation mismatch and missing line items.
+
+---
+
+## Test 6 – Duplicate Invoice
+
+**File:** invoice_1_normal_gst.pdf
+
+**Expected Result:** Previously uploaded invoice should be identified as a duplicate.
+
+**Actual Result:**
+- Duplicate detected successfully.
+- Existing invoice record ID: 52.
+- Vendor: BluePeak Office Mart.
+- Invoice Number: BOM/26-27/0001.
+- Invoice Total: ₹3,540.
+- Two line items extracted correctly.
+
+**Status:** Passed
+
+**Conclusion:** The system identified the re-uploaded invoice and flagged it for human review.
