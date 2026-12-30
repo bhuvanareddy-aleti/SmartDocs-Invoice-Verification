@@ -244,12 +244,14 @@ def extract_labeled_amount(text, labels):
 
 
 
+
 def extract_tax_component(text, label):
 
     pattern = (
         rf"\b{re.escape(label)}\b"
         rf"\s*(?:@\s*\d+(?:\.\d+)?\s*%?)?"
-        rf"\s*[:\-]?\s*[₹I]?\s*"
+        rf"\s*[:\-]?\s*"
+        rf"[^0-9\n]{{0,20}}"
         rf"([\d,]+\.\d{{2}})"
     )
 
@@ -263,6 +265,7 @@ def extract_tax_component(text, label):
         return parse_amount(match.group(1))
 
     return 0.0
+
 
 
 
@@ -559,7 +562,6 @@ def extract_date(text, label):
 def extract_line_items(text):
 
     line_items = []
-
     text = clean_text(text)
 
     lines = [
@@ -568,30 +570,19 @@ def extract_line_items(text):
         if line.strip()
     ]
 
-    # --------------------------------------------------
-    # HELPER: ADD ITEM
-    # --------------------------------------------------
-
     def add_item(description, quantity, unit_price, amount, tax=0):
 
-        description = re.sub(
-            r"\s+",
-            " ",
-            description
-        ).strip(" :-|")
+        description = re.sub(r"\s+", " ", str(description)).strip(" :-|")
 
         if not description:
             return
 
         skip_words = [
-            "description", "quantity", "qty",
-            "unit price", "rate", "amount",
-            "subtotal", "grand total", "gst",
-            "cgst", "sgst", "igst", "invoice",
-            "tax invoice", "taxable amount",
-            "total", "hsn", "bank details",
-            "terms", "amount in words",
-            "authorised signatory"
+            "description", "quantity", "qty", "unit price", "rate",
+            "amount", "subtotal", "grand total", "gst", "cgst",
+            "sgst", "igst", "invoice", "tax invoice", "taxable amount",
+            "total", "hsn", "bank details", "terms", "amount in words",
+            "authorised signatory", "authorized signatory"
         ]
 
         if any(word in description.lower() for word in skip_words):
@@ -601,92 +592,126 @@ def extract_line_items(text):
             return
 
         expected_amount = quantity * unit_price
-
-        tax_exclusive_match = abs(expected_amount - amount) <= 2
-
-        tax_inclusive_match = abs(
-            expected_amount + tax - amount
-        ) <= 2
-
-        if not tax_exclusive_match and not tax_inclusive_match:
+        if abs(expected_amount - amount) > 2 and abs(expected_amount + tax - amount) > 2:
             return
 
-        # Avoid duplicate items.
         for item in line_items:
             if (
                 item["description"].lower() == description.lower()
                 and item["quantity"] == quantity
-                and item["amount"] == amount
+                and abs(item["amount"] - amount) <= 0.01
             ):
                 return
 
         line_items.append({
             "description": description,
-            "quantity": quantity,
-            "unit_price": unit_price,
-            "amount": amount
+            "quantity": float(quantity),
+            "unit_price": float(unit_price),
+            "amount": float(amount)
         })
 
-    # --------------------------------------------------
-    # FORMAT 1: INLINE ITEM EXTRACTION
-    # --------------------------------------------------
+    # FORMAT 1: pipe-separated OCR table rows.
+    # Handles HSN and quantity in one cell or separate cells.
+    money_pattern = re.compile(r"(?<!\d)(\d{1,3}(?:,\d{3})+|\d+)\.\d{2}(?!\d)")
+    number_pattern = re.compile(r"\d+(?:\.\d+)?")
 
-    inline_pattern = re.compile(
-        r"(?:^|\s)"
-        r"\d+\s+"
-        r"(.+?)\s+"
-        r"(\d{4,8})\s+"
-        r"(\d+(?:\.\d+)?)\s*"
-        r"(?:PCS|PC|NOS|BOX|KG|SET|UNIT|REAM|PACK)?\s+"
-        r"([\d,]+\.\d{2})\s+"
-        r"([\d,]+\.\d{2})\s+"
-        r"([\d,]+\.\d{2})"
-        r"(?:\s*\(\s*\d+(?:\.\d+)?%\s*\))?",
-        re.IGNORECASE
-    )
-
-    
     for line in lines:
-
-        match = inline_pattern.fullmatch(line)
-
-        if not match:
+        if "|" not in line:
             continue
 
-        description = match.group(1)
-        quantity = float(match.group(3))
-        unit_price = parse_amount(match.group(4))
-        tax = parse_amount(match.group(5))
-        amount = parse_amount(match.group(6))
+        cells = [cell.strip(" \t:") for cell in line.strip().strip("|").split("|")]
+        cells = [cell for cell in cells if cell]
 
-        add_item(
-            description,
-            quantity,
-            unit_price,
-            amount,
-            tax
-        )
+        if len(cells) < 4 or not re.fullmatch(r"\d{1,3}", cells[0]):
+            continue
 
+        description = cells[1].strip(" :-")
+        if not re.search(r"[A-Za-z]", description):
+            continue
 
-    # --------------------------------------------------
-    # FORMAT 2: SIMPLE ITEM FORMAT
-    # --------------------------------------------------
+        # Find HSN and quantity. OCR may combine them, e.g. "4802 8".
+        quantity = None
+        quantity_cell_index = None
 
-    simple_pattern = re.compile(
-        r"^(.+?)\s+"
-        r"(\d+(?:\.\d+)?)\s*"
-        r"(?:PCS|PC|NOS|BOX|KG|SET|UNIT|REAM|PACK)?\s+"
-        r"([\d,]+\.\d{2})\s+"
-        r"([\d,]+\.\d{2})$",
+        for idx in range(2, min(5, len(cells))):
+            nums = number_pattern.findall(cells[idx])
+            if not nums:
+                continue
+
+            if len(nums) >= 2 and re.fullmatch(r"\d{4,8}", nums[0]):
+                quantity = float(nums[-1])
+                quantity_cell_index = idx
+                break
+
+            if re.fullmatch(r"\d{4,8}", nums[0]) and len(nums) == 1:
+                if idx + 1 < len(cells):
+                    next_nums = number_pattern.findall(cells[idx + 1])
+                    if next_nums and len(next_nums) == 1:
+                        quantity = float(next_nums[0])
+                        quantity_cell_index = idx + 1
+                        break
+
+        if quantity is None or quantity_cell_index is None:
+            continue
+
+        # Extract the first two monetary values after the quantity cell.
+        monetary_values = []
+        for cell in cells[quantity_cell_index + 1:]:
+            for value in money_pattern.findall(cell):
+                monetary_values.append(parse_amount(value))
+
+        if len(monetary_values) < 2:
+            # Sometimes the quantity and monetary values share a cell.
+            for cell in cells[max(2, quantity_cell_index):]:
+                for value in money_pattern.findall(cell):
+                    monetary_values.append(parse_amount(value))
+            # Avoid collecting the same values twice.
+            monetary_values = monetary_values[:2]
+
+        if len(monetary_values) >= 2:
+            add_item(
+                description,
+                quantity,
+                monetary_values[0],
+                monetary_values[1]
+            )
+
+    # FORMAT 2: compact inline rows without pipe separators.
+    inline_pattern = re.compile(
+        r"^\s*\d+\s+(.+?)\s+(\d{4,8})\s+"
+        r"(\d+(?:\.\d+)?)\s+"
+        r"[₹%I]?\s*([\d,]+\.\d{2})\s+"
+        r"[₹%I]?\s*([\d,]+\.\d{2})"
+        r"(?:\s+[₹%I]?\s*[\d,]+\.\d{2})?\s*$",
         re.IGNORECASE
     )
 
     for line in lines:
-
-        match = simple_pattern.fullmatch(line)
-
+        if "|" in line:
+            continue
+        match = inline_pattern.fullmatch(line)
         if match:
+            add_item(
+                match.group(1),
+                float(match.group(3)),
+                parse_amount(match.group(4)),
+                parse_amount(match.group(5))
+            )
 
+    # FORMAT 3: simple description, quantity, unit price, amount.
+    simple_pattern = re.compile(
+        r"^(.+?)\s+(\d+(?:\.\d+)?)\s*"
+        r"(?:PCS|PC|NOS|BOX|KG|SET|UNIT|REAM|PACK)?\s+"
+        r"[₹I]?\s*([\d,]+\.\d{2})\s+"
+        r"[₹I]?\s*([\d,]+\.\d{2})$",
+        re.IGNORECASE
+    )
+
+    for line in lines:
+        if "|" in line:
+            continue
+        match = simple_pattern.fullmatch(line)
+        if match:
             add_item(
                 match.group(1),
                 float(match.group(2)),
@@ -694,37 +719,22 @@ def extract_line_items(text):
                 parse_amount(match.group(4))
             )
 
-
-    # --------------------------------------------------
-    # FORMAT 3: MULTI-LINE DESCRIPTION
-    # --------------------------------------------------
-
+    # FORMAT 4: multi-line description with HSN, quantity, price and amount.
     for i in range(len(lines) - 3):
-
         quantity_match = re.fullmatch(
-            r"(\d+(?:\.\d+)?)\s*"
-            r"(?:PCS|PC|NOS|BOX|KG|SET|UNIT|REAM|PACK)?",
+            r"(\d+(?:\.\d+)?)\s*(?:PCS|PC|NOS|BOX|KG|SET|UNIT|REAM|PACK)?",
             lines[i],
             re.IGNORECASE
         )
-
         if not quantity_match:
             continue
 
-        price_match = re.fullmatch(
-            r"[₹I]?\s*([\d,]+\.\d{2})",
-            lines[i + 1]
-        )
-
-        amount_match = re.fullmatch(
-            r"[₹I]?\s*([\d,]+\.\d{2})",
-            lines[i + 2]
-        )
+        price_match = re.fullmatch(r"[₹I]?\s*([\d,]+\.\d{2})", lines[i + 1])
+        amount_match = re.fullmatch(r"[₹I]?\s*([\d,]+\.\d{2})", lines[i + 2])
 
         if not price_match or not amount_match:
             continue
 
-        # HSN code must be before quantity.
         if i < 1 or not re.fullmatch(r"\d{4,8}", lines[i - 1]):
             continue
 
@@ -732,41 +742,28 @@ def extract_line_items(text):
         j = i - 2
 
         while j >= 0:
-
-            # Stop at standalone item number.
             if re.fullmatch(r"\d+", lines[j]):
                 break
-
-            # Stop at previous item price or amount.
             if re.fullmatch(r"[₹I]?\s*[\d,]+\.\d{2}", lines[j]):
                 break
-
-            # Stop at table headings or sections.
             if re.search(
                 r"DESCRIPTION|HSN|SAC|QUANTITY|UNIT PRICE|AMOUNT|SUBTOTAL|GRAND TOTAL|BUYER|VENDOR",
                 lines[j],
                 re.IGNORECASE
             ):
                 break
-
             description_parts.insert(0, lines[j])
             j -= 1
 
-        if not description_parts:
-            continue
-
-        description = " ".join(description_parts)
-
-        add_item(
-            description,
-            float(quantity_match.group(1)),
-            parse_amount(price_match.group(1)),
-            parse_amount(amount_match.group(1))
-        )
+        if description_parts:
+            add_item(
+                " ".join(description_parts),
+                float(quantity_match.group(1)),
+                parse_amount(price_match.group(1)),
+                parse_amount(amount_match.group(1))
+            )
 
     return line_items
-
-    
 
 
 
@@ -780,23 +777,11 @@ def extract_invoice_details(text):
     text = clean_text(text)
 
     vendor = extract_vendor(text)
-
     invoice_number = extract_invoice_number(text)
+    invoice_date = extract_date(text, "Invoice Date")
+    due_date = extract_date(text, "Due Date")
 
-    invoice_date = extract_date(
-        text,
-        "Invoice Date"
-    )
-
-    due_date = extract_date(
-        text,
-        "Due Date"
-    )
-
-    # ----------------------------------------------
-    # SUBTOTAL EXTRACTION
-    # ----------------------------------------------
-
+    # Read the OCR subtotal first; it may later be corrected using line items.
     subtotal = extract_labeled_amount(
         text,
         [
@@ -807,21 +792,12 @@ def extract_invoice_details(text):
         ]
     )
 
-    # ----------------------------------------------
-    # TAX EXTRACTION
-    # ----------------------------------------------
-
     tax_details = extract_tax(text)
-
     cgst = tax_details["cgst"]
     sgst = tax_details["sgst"]
     igst = tax_details["igst"]
     gst = tax_details["gst"]
     tax = tax_details["tax"]
-
-    # ----------------------------------------------
-    # GRAND TOTAL EXTRACTION
-    # ----------------------------------------------
 
     total = extract_labeled_amount(
         text,
@@ -834,49 +810,73 @@ def extract_invoice_details(text):
         ]
     )
 
-    # ----------------------------------------------
-    # LINE ITEM EXTRACTION
-    # ----------------------------------------------
-
     line_items = extract_line_items(text)
+    item_subtotal = round(
+        sum(item.get("amount", 0.0) for item in line_items),
+        2
+    )
 
-    # Calculate subtotal from line items only
-    # when no subtotal was detected.
-    if subtotal == 0 and line_items:
+    # Reconcile an unreadable GST component using the invoice total.
+    # For an intra-state invoice, CGST and SGST are normally equal.
+    intra_state = bool(re.search(r"\bIntra[\s-]*State\b", text, re.IGNORECASE))
 
-        subtotal = sum(
-            item.get("amount", 0.0)
-            for item in line_items
-        )
+    if item_subtotal > 0 and total > 0 and intra_state and igst == 0:
+        implied_tax = round(total - item_subtotal, 2)
 
-    # ----------------------------------------------
-    # FALLBACK TOTAL CALCULATION
-    # ----------------------------------------------
+        if implied_tax >= 0:
+            if cgst == 0 and sgst > 0:
+                missing_cgst = round(implied_tax - sgst, 2)
+                if abs(missing_cgst - sgst) <= 2:
+                    cgst = missing_cgst
 
-    if total == 0 and subtotal > 0:
+            elif sgst == 0 and cgst > 0:
+                missing_sgst = round(implied_tax - cgst, 2)
+                if abs(missing_sgst - cgst) <= 2:
+                    sgst = missing_sgst
 
-        total = subtotal + tax
+            elif cgst == 0 and sgst == 0 and abs(implied_tax / 2 - round(implied_tax / 2, 2)) < 0.01:
+                # Only infer a split when both tax labels are present in the OCR text.
+                has_cgst_label = bool(re.search(r"\bCGST\b", text, re.IGNORECASE))
+                has_sgst_label = bool(re.search(r"\bSGST\b", text, re.IGNORECASE))
+                if has_cgst_label and has_sgst_label:
+                    cgst = round(implied_tax / 2, 2)
+                    sgst = round(implied_tax / 2, 2)
 
-    # ----------------------------------------------
-    # RETURN DETAILS
-    # ----------------------------------------------
+    component_tax = round(cgst + sgst + igst, 2)
+    if component_tax > 0:
+        tax = component_tax
+    elif gst > 0:
+        tax = gst
+    elif item_subtotal > 0 and total >= item_subtotal:
+        # Keep the reconciled tax total when OCR cannot read its component labels.
+        tax = round(total - item_subtotal, 2)
+
+    # Prefer the line-item subtotal only when it reconciles with the invoice total.
+    # This prevents an OCR error such as 35,000 from overriding a reliable 5,000 item sum.
+    if item_subtotal > 0:
+        if total > 0 and abs((item_subtotal + tax) - total) <= 2:
+            subtotal = item_subtotal
+        elif subtotal <= 0:
+            subtotal = item_subtotal
+
+    if total <= 0 and subtotal > 0:
+        total = round(subtotal + tax, 2)
 
     return {
         "vendor": vendor,
         "invoice_number": invoice_number,
         "invoice_date": invoice_date,
         "due_date": due_date,
-        "subtotal": subtotal,
-        "cgst": cgst,
-        "sgst": sgst,
-        "igst": igst,
-        "gst": gst,
-        "tax": tax,
-        "total": total,
+        "subtotal": round(subtotal, 2),
+        "cgst": round(cgst, 2),
+        "sgst": round(sgst, 2),
+        "igst": round(igst, 2),
+        "gst": round(gst, 2),
+        "tax": round(tax, 2),
+        "total": round(total, 2),
         "items": line_items,
         "line_items": line_items
     }
-
 
 
 
@@ -1349,4 +1349,5 @@ def file_too_large(error):
 # ==================================================
 
 if __name__ == "__main__":
+    init_db()
     app.run(debug=True)
