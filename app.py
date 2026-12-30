@@ -1229,7 +1229,7 @@ def verify():
         # Generate file hash.
         file_hash = hashlib.sha256(file_bytes).hexdigest()
 
-                # Extract invoice text.
+        # Extract invoice text.
         extension = filename.rsplit(".", 1)[1].lower()
 
         extracted_text = extract_document_text(
