@@ -108,6 +108,7 @@ SmartDocs-Invoice-Verification/
 ├── README.md
 └── app.py
 ```
+Note: result.html is an additional template and is not currently used in the active application flow.
 
 ## 8. Testing and Verification
 
