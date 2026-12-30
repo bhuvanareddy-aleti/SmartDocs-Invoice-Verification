@@ -93,22 +93,20 @@ http://127.0.0.1:5000/
 ## 7. Project Structure
 
 ```text
-SmartDocs/
-│
-├── app.py
-├── invoices.db
-├── README.md
+SmartDocs-Invoice-Verification/
 │
 ├── templates/
 │   ├── index.html
 │   └── result.html
 │
-├── uploads/
+├── test_evidence/
+│   ├── invoice_5_result.png
+│   ├── invoice_5_scanned.pdf
+│   └── verification_log.txt
 │
-└── test_evidence/
-    ├── invoice_5_scanned.pdf
-    ├── invoice_5_result.png
-    └── verification_log.txt
+├── .gitignore
+├── README.md
+└── app.py
 ```
 
 ## 8. Testing and Verification
